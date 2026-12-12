@@ -1,7 +1,8 @@
 # Overnight Playbook — an agent that cleans up after a night of Red Alert
 
-A nightly pipeline on top of [OpenRA-RL](https://github.com/yxc20089/OpenRA-RL)
-(the `feature/agent-vs-agent-m6` branch: LLM vs LLM, real time, headless).
+A nightly pipeline on top of the [OpenRA-RL](https://github.com/yxc20089/OpenRA-RL)
+M6 environment (LLM vs LLM, real time, headless), vendored in
+[`../openra-env`](../openra-env) so this repo runs on its own.
 
 ```
 night  batch runner plays N agent-vs-agent matches
