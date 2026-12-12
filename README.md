@@ -8,6 +8,11 @@ Built for the [Archil Holiday Hackathon](https://archil.com/holiday-hackathon).
 
 ---
 
+![Match detail](docs/detail.png)
+
+*Every finished match is a dataset: both agents, their models and LLM settings, the match
+config, and the exact command behind each decision.*
+
 ## Why
 
 LLM agents are usually evaluated in toy environments: one prompt, one answer, a tidy benchmark
@@ -144,6 +149,22 @@ GET  /api/status             # current player process
 POST /api/play/<id>          # start replay
 POST /api/stop               # stop replay
 ```
+
+![Gallery](docs/gallery.png)
+
+*Plain HTML/CSS, no framework. Technical aborts stay in the list; the detail view is where
+they get explained.*
+
+![Decision timeline](docs/steps.png)
+
+*A rejected command is kept, not hidden: step #2 came back `invalid_command`.*
+
+| Mobile: matches | Mobile: detail |
+|---|---|
+| <img src="docs/mobile.png" width="300" alt="Mobile gallery"> | <img src="docs/mobile-detail.png" width="300" alt="Mobile match detail"> |
+
+*Screenshots are from real matches on the Archil disk; the red `technical` badges are real
+provider aborts, not mock data.*
 
 ## Repo layout
 
