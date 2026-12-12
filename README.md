@@ -4,7 +4,7 @@
 
 Built for the [Archil Holiday Hackathon](https://archil.com/holiday-hackathon).
 
-![status](https://img.shields.io/badge/matches-63-blue) ![decisions](https://img.shields.io/badge/logged%20decisions-1090-blue) ![engine](https://img.shields.io/badge/OpenRA-native%20replay-orange)
+![status](https://img.shields.io/badge/matches-48-blue) ![decisions](https://img.shields.io/badge/logged%20decisions-1054-blue) ![engine](https://img.shields.io/badge/OpenRA-native%20replay-orange)
 
 ---
 
@@ -214,10 +214,10 @@ Everything is env-overridable; no path is hardcoded. The ones that matter:
 
 ## What we found
 
-As of Dec 12: **63 recorded matches, 1,090 logged decisions**, the longest running 21 minutes
+As of Dec 12: **48 recorded matches, 1,054 logged decisions**, the longest running 21 minutes
 before the provider gave up.
 
-- **The agents are not the bottleneck, the free endpoint is.** 60 of 63 matches ended
+- **The agents are not the bottleneck, the free endpoint is.** 45 of 48 matches ended
   `player_error`: first from 503s, then from a `402 insufficient balance`; 3 hit `tick_limit`.
   The loop treats a technical abort as data, not as a reason to stop, and starts the next match.
 - **Latency dominates.** A decision costs seconds; at 25 ticks/s that is minutes of game time.
