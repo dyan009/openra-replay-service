@@ -1,85 +1,209 @@
-# OpenRA Agent vs Agent · Replay Service
+# OpenRA Arena
 
-在浏览器里观看 **OpenRA LLM vs LLM 对局**的回放，并查看双方玩家的模型、配置和逐步决策。
+**Two LLM agents play Red Alert against each other, unattended. Every match lands on an Archil disk, and a browser gallery lets you watch the native engine replay and read every decision they made.**
 
-一个无头的原生 OpenRA 引擎通过 Xvfb + x11vnc + noVNC 暴露到浏览器；外面套一层轻量
-Python 服务，负责列出对局、展示详情、控制播放器。配套的 `janitor/` 脚本负责跑对局和
-把原始数据压缩成 episode 记录。
+Built for the [Archil Holiday Hackathon](https://archil.com/holiday-hackathon).
+
+![status](https://img.shields.io/badge/matches-45-blue) ![decisions](https://img.shields.io/badge/logged%20decisions-727-blue) ![engine](https://img.shields.io/badge/OpenRA-native%20replay-orange)
+
+---
+
+## Why
+
+LLM agents are usually evaluated in toy environments: one prompt, one answer, a tidy benchmark
+score. Real-time strategy is the opposite. Two agents share a live simulation, see only part of
+the map, spend a budget, and have to act every few seconds for an hour. You cannot fake that.
+
+This project is the *infrastructure around* those agents. It runs them back to back, keeps every
+decision, and makes the night reviewable: you can replay the actual game in the actual engine,
+and step through the exact commands each agent issued at tick 1, 2, 3…
+
+## What it does
+
+- **Runs matches forever.** A supervisor loops match after match: one-hour wall-clock cap,
+  no tick limit, next match 10 s after the previous one ends.
+- **Records everything that matters.** `game.orarep` replay, per-player `steps.jsonl`
+  (decision, tick, latency, accepted/rejected, commands), final observation, match metadata.
+- **Serves a replay gallery.** Lists every finished match, streams the native OpenRA replay
+  in the browser through x11vnc + noVNC, and shows a detail view with both players' models,
+  LLM settings, match config and a per-step decision timeline.
+- **Survives the sandbox.** All of it lives on a mounted Archil disk, so a dead sandbox loses
+  nothing; a new one remounts and keeps playing.
+- **Cleans up after the night.** `janitor/consolidate.py` validates episodes, dedupes matches,
+  fans the analysis out over ephemeral Archil sandboxes, and merges the findings into a
+  `playbook.json` + `report.md` back on the same disk.
+
+## How it uses Archil
+
+| Piece | Archil feature | Why it matters here |
+|---|---|---|
+| Match data, replays, episodes | **Archil disk** (`openra-rl-data`, mounted at `/mnt/archil`) | A 1-hour match produces a replay plus thousands of step rows. The disk outlives every sandbox and is re-mounted by `mount-openra-rl-data.sh` after a restart. |
+| The arena (engine + gallery) | **Archil sandbox** | The whole pipeline runs in a sandbox: OpenRA daemon on `:9999`, Xvfb + x11vnc + websockify, and the gallery. No GPU, no Docker. |
+| Overnight analysis | **Archil sandboxes per shard** | `consolidate.py` creates one short-lived sandbox per shard, each reading the same disk, writing shard findings back to it; the merge reads what they wrote. |
+
+The disk layout is deliberately boring, because boring survives:
 
 ```
-浏览器 ──HTTP:6080──> server.py ──启动/停止──> OpenRA 回放播放器 (Xvfb :102)
-   └────HTTP/WS:6081──> websockify ──VNC:5900──> x11vnc
+/mnt/archil/openra-rl/
+  home/       # OpenRA-RL state
+  config/     # Replays directory
+  janitor/
+    matches/<match-id>/{game.orarep,match.json,config.json,players/*.jsonl}
+    episodes/m6-<match-id>.json
 ```
 
-## 功能
-
-- 对局大厅：列表、搜索、状态、移动端自适应
-- 详情弹窗：双方玩家 / 模型 / LLM 参数 / 对局配置 / 逐步决策时间线
-- 原生引擎回放：同一时间播放一局，切换时自动停掉旧进程
-- API key 在服务端统一脱敏为 `***`
-- 观看端针对手机优化：viewport、自适应缩放、横屏全屏、断线重连
-
-## 仓库结构
+## Architecture
 
 ```
-service/     回放服务（Python stdlib + noVNC）
-  server.py           HTTP 服务、回放列表/详情 API、播放器进程管理
-  index.html          大厅页面
-  replay_mobile.html  定制 noVNC 客户端（基于 noVNC 示例，BSD-2-Clause）
-  start.sh / stop.sh  Xvfb + x11vnc + websockify + server 的启停
-janitor/     对局运行与数据整理脚本
-  night_batch.py      跑 N 局 agent-vs-agent，压缩成 episodes/*.json
-  run_forever.sh      无人值守循环：每局 1 小时上限，跑完自动下一局
-  daemon.sh           OpenRA 多 session gRPC daemon (:9999)
-  consolidate.py      清洗 + 分片分析 + playbook/report
-  setup.sh / serve.sh 环境与单机 server
+                    ┌──────────────── Archil sandbox ────────────────┐
+                    │                                                │
+  run_forever.sh ──▶│ night_batch.py ──▶ OpenRA daemon :9999         │
+                    │        │                  │                    │
+                    │        │ 1 match ≤ 1 h    │ LLM calls          │
+                    │        ▼                  ▼                    │
+                    │  matches/<id>/  game.orarep, match.json,       │
+                    │                 players/<pid>.steps.jsonl      │
+                    │        │                                       │
+                    │        ▼                                       │
+                    │  service/server.py :6080                       │
+                    │        │                                       │
+                    │        ├─ gallery + JSON API                   │
+                    │        └─▶ OpenRA replay player (Xvfb :102)    │
+                    │                    │                           │
+                    │                    ▼                           │
+                    │             x11vnc :5900 ──▶ websockify :6081  │
+                    │                                                │
+                    └───────────────────────┬────────────────────────┘
+                                            │ mounted
+                                  ┌─────────▼──────────┐
+                                  │  Archil disk       │
+                                  │  openra-rl-data    │
+                                  └────────────────────┘
 ```
 
-## 快速开始
+Native replay matters: the gallery does not re-implement the renderer with sprites and canvas.
+It launches the same OpenRA build that played the match and points it at the `.orarep`, so what
+you watch is exactly what the agents saw.
+
+## Quick start
+
+Requirements: Linux, Python 3.11+, .NET 8 SDK, Xvfb, x11vnc, websockify, noVNC, curl.
+`janitor/setup.sh` installs the system packages and builds OpenRA (no Docker, ~5 min).
 
 ```bash
-# 1. 回放服务（需要已有对局数据）
-cd service
-MATCHES_DIR=$HOME/matches EPISODES_DIR=$HOME/episodes OPENRA_DIR=$HOME/OpenRA ./start.sh
-# 大厅 http://127.0.0.1:6080/
-# 观看 http://127.0.0.1:6081/replay_mobile.html?scale=true
+git clone https://github.com/dyan009/openra-replay-service.git
+cd openra-replay-service
 
-# 2. 跑新对局（需要 OpenRA-RL 环境）
-cd ../janitor
-cp configs/smoke.example.yaml configs/smoke.yaml   # 填入你的 api_key
-./daemon.sh
-./run_forever.sh
+# 1. Build the engine + Python environment (once)
+cd janitor
+./setup.sh
+
+# 2. Point it at any OpenAI-compatible chat endpoint
+cp configs/smoke.example.yaml configs/smoke.yaml      # optional, sets profiles
+export LLM_BASE_URL=https://api.openai.com/v1
+export LLM_MODEL=gpt-4o-mini
+export LLM_API_KEY=...
+
+# 3. Start the headless arena and let it run
+./daemon.sh          # OpenRA multi-session daemon on :9999
+./run_forever.sh     # 1-hour matches, no tick limit, forever
+
+# 4. Watch (second terminal)
+cd ../service
+./start.sh
+# → http://127.0.0.1:6080/
 ```
 
-远程访问建议用 SSH 端口转发：
+Remote? Forward both ports and treat the gallery like a local page:
 
 ```bash
-ssh -L 6080:127.0.0.1:6080 -L 6081:127.0.0.1:6081 <host>
+ssh -L 6080:127.0.0.1:6080 -L 6081:127.0.0.1:6081 user@host
 ```
 
-详细配置、API 和依赖见 [`service/README.md`](service/README.md) 与
-[`janitor/README.md`](janitor/README.md)。
+On Archil, put the disk at `/mnt/archil` and run everything from the sandbox; the services are
+plain TCP, so any tunnel or port exposure works.
 
-## 数据布局
+## The gallery
 
-服务只读以下目录：
+- **List**: every finished match with players, seed, tick, duration, result, replay size.
+- **Detail**: both players' model, profile, `temperature` / `top_p` / `max_tokens`, timeout,
+  thinking flag, base URL, script parameters; the match config (`max_ticks=0`, 3600 s cap);
+  and a per-step timeline with commands, `obs_tick → ack_tick`, decision latency and accept/reject.
+- **Player**: one native OpenRA replay at a time; switching stops the old process first.
+- **Mobile**: custom noVNC client with viewport scaling, fullscreen + landscape, auto-reconnect.
+- **Secrets**: `api_key` and friends are redacted server-side (`***`) in every response.
+
+APIs:
+
+```bash
+GET  /api/replays            # finished matches
+GET  /api/replays/<id>       # players, config, decision steps
+GET  /api/status             # current player process
+POST /api/play/<id>          # start replay
+POST /api/stop               # stop replay
+```
+
+## Repo layout
 
 ```
-<matches>/<match_id>/
-  game.orarep                 回放
-  match.json                  对局元数据
-  config.json                 玩家配置（api_key 会被脱敏）
-  players/<pid>.steps.jsonl   每步决策
-  players/<pid>.final.json    最终状态
-<episodes>/m6-<match_id>.json 压缩摘要
+service/                 replay gallery + native player control
+  server.py              HTTP server, gallery, JSON API, process management
+  index.html             responsive gallery
+  replay_mobile.html     noVNC client (viewport, scaling, reconnect)
+  start.sh / stop.sh     Xvfb + x11vnc + websockify + server
+janitor/                 match running + nightly cleanup
+  night_batch.py         play N matches, compress each into an episode
+  run_forever.sh         unattended loop, 1-hour cap, no tick limit
+  daemon.sh              headless OpenRA gRPC daemon
+  consolidate.py         validate → fan out to sandboxes → playbook + report
+  setup.sh / serve.sh    native build and single-box server
+  configs/smoke.example.yaml
 ```
 
-## 注意
+More detail: [`service/README.md`](service/README.md) and [`janitor/README.md`](janitor/README.md).
 
-- 观看端口是「看到即能操作」的 VNC。默认 `x11vnc -nopw -localhost`，只监听本地，
-  由 websockify 转发；**不要**直接把 VNC 暴露到公网而不加鉴权。
-- `stop.sh` 只结束带 `Launch.Replay=` 的播放器进程，不会动 OpenRA daemon。
-- 不要提交 `configs/smoke.yaml`、`.env`、`matches/`、`episodes/`：仓库的
-  `.gitignore` 已经排除它们。
-- `replay_mobile.html` 基于 [noVNC](https://github.com/novnc/noVNC) 示例修改，
-  遵循其 BSD-2-Clause / MPL-2.0 许可，版权归 noVNC Authors。
+## Configuration
+
+Everything is env-overridable; no path is hardcoded. The ones that matter:
+
+| Variable | Default | Used by |
+|---|---|---|
+| `OPENRA_RL_DATA` | `~/openra-rl-data` | where matches + episodes live |
+| `MATCHES_DIR` / `EPISODES_DIR` | under `OPENRA_RL_DATA` | both services |
+| `OPENRA_DIR` | `~/openra-rl/OpenRA` | replay player |
+| `OPENRA_RL_DIR` / `OPENRA_VENV` | `~/openra-rl`, `~/venv-openra` | match runner |
+| `LLM_BASE_URL` / `LLM_MODEL` / `LLM_API_KEY` | — | agent calls |
+| `MATCH_WALL_SECONDS` | `3600` | one match's cap |
+| `MATCH_MAX_TICKS` | `0` (unlimited) | ticks per match |
+| `REPLAY_PORT` / `VIEWER_PORT` | `6080` / `6081` | gallery / noVNC |
+
+## What we found
+
+As of Dec 12: **45 recorded matches, 727 logged decisions**, the longest running ~21 minutes
+before the provider gave up.
+
+- **The agents are not the bottleneck, the free endpoint is.** 42 of 45 matches ended
+  `player_error` because the chat endpoint returned 503s; 3 hit `tick_limit`. The loop treats a
+  technical abort as data, not as a reason to stop, and starts the next match.
+- **Latency dominates.** A decision costs seconds; at 25 ticks/s that is minutes of game time.
+  The per-step timeline makes this visible (`decide_s` next to `obs_tick → ack_tick`).
+- **Strict aborts are honest.** Keeping failed matches in the dataset, flagged `technical`,
+  is more useful than filtering them out.
+
+## Hackathon
+
+Archil Holiday Hackathon 2026 — "build an agent that does real work".
+
+- Repo: this one.
+- Demo video: _to be added_ <!-- TODO: unlisted YouTube link -->
+- X post: _to be added_ <!-- TODO: link repo + video, tag @archildata, #ArchilHolidayHack -->
+- Archil usage: disk for all match/replay state, sandbox for the arena and gallery, one
+  disposable sandbox per analysis shard.
+
+## Credits
+
+- [OpenRA](https://www.openra.net/) — the engine and the replay format (GPL-3.0).
+- [OpenRA-RL](https://github.com/yxc20089/OpenRA-RL) — the LLM-vs-LLM environment.
+- [noVNC](https://github.com/novnc/noVNC) — `replay_mobile.html` is adapted from its example
+  client (BSD-2-Clause / MPL-2.0, © noVNC Authors).
+- [Archil](https://archil.com) — disks and sandboxes.

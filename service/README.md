@@ -80,8 +80,9 @@ stop.sh              # 停止上述进程与当前播放器（不会动 OpenRA d
 | `VNC_PORT` | `5900` | x11vnc 本地端口 |
 | `REPLAY_DISPLAY` | `:102` | Xvfb 显示 |
 | `REPLAY_SCREEN` | `1280x960x24` | Xvfb 分辨率与色深 |
-| `MATCHES_DIR` | `~/matches` | 对局目录 |
-| `EPISODES_DIR` | `~/episodes` | 摘要目录 |
+| `OPENRA_RL_DATA` | `~/openra-rl-data` | 数据根目录 |
+| `MATCHES_DIR` | `$OPENRA_RL_DATA/matches` | 对局目录 |
+| `EPISODES_DIR` | `$OPENRA_RL_DATA/episodes` | 摘要目录 |
 | `OPENRA_DIR` | `~/openra-rl/OpenRA` | OpenRA 引擎目录 |
 | `PLAYER_LOG` | `/var/log/openra-replay-player.log` | 播放器日志 |
 | `REPLAY_LOG` | `/var/log/openra-replay-service.log` | 服务日志 |

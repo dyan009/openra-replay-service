@@ -20,8 +20,9 @@ from pathlib import Path
 
 ROOT = Path(os.environ.get("REPLAY_ROOT", Path(__file__).resolve().parent))
 OPENRA = Path(os.environ.get("OPENRA_DIR", Path.home() / "openra-rl" / "OpenRA"))
-MATCHES = Path(os.environ.get("MATCHES_DIR", Path.home() / "matches"))
-EPISODES = Path(os.environ.get("EPISODES_DIR", Path.home() / "episodes"))
+DATA_DIR = Path(os.environ.get("OPENRA_RL_DATA", Path.home() / "openra-rl-data"))
+MATCHES = Path(os.environ.get("MATCHES_DIR", DATA_DIR / "matches"))
+EPISODES = Path(os.environ.get("EPISODES_DIR", DATA_DIR / "episodes"))
 DISPLAY = os.environ.get("REPLAY_DISPLAY", ":102")
 HTTP_PORT = int(os.environ.get("REPLAY_PORT", "6080"))
 VIEWER_PORT = int(os.environ.get("VIEWER_PORT", "6081"))

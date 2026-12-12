@@ -12,6 +12,10 @@ WALL=${MATCH_WALL_SECONDS:-3600}
 TICKS=${MATCH_MAX_TICKS:-0}
 SLEEP_BETWEEN=${SLEEP_BETWEEN_MATCHES:-10}
 START_SEED=${START_SEED:-42}
+DATA=${OPENRA_RL_DATA:-$HOME/openra-rl-data}
+MATCHES=${MATCHES_DIR:-$DATA/matches}
+EPISODES=${EPISODES_DIR:-$DATA/episodes}
+mkdir -p "$MATCHES" "$EPISODES"
 
 echo $$ > "$PIDFILE"
 
@@ -38,7 +42,7 @@ while true; do
   echo "[supervisor] $(date -Is) starting match $i seed=$seed"
   "$PYTHON" -u night_batch.py \
     --games 1 --ticks "$TICKS" --wall "$WALL" \
-    --seeds "$seed" --out episodes --matches matches &
+    --seeds "$seed" --out "$EPISODES" --matches "$MATCHES" &
   child=$!
   wait "$child"
   rc=$?
