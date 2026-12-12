@@ -277,6 +277,13 @@ class Player:
         if not replay.is_file():
             return {"ok": False, "error": "replay file missing"}
 
+        with self.lock:
+            proc = self.proc
+            if proc and proc.poll() is None and self.current == match_id:
+                # Already showing this match: keep the running player (and its camera
+                # setup) instead of restarting it.
+                return {"ok": True, "id": match_id, "pid": proc.pid, "reused": True}
+
         self.stop()
         PLAYER_LOG.parent.mkdir(parents=True, exist_ok=True)
         env = os.environ.copy()

@@ -27,7 +27,7 @@ if [ ! -S "/tmp/.X11-unix/X$DISP_NUM" ]; then
 fi
 
 # VNC server, localhost only.
-setsid nohup x11vnc -display "$DISPLAY" -forever -shared -nopw -rfbport "$VNC_PORT" -localhost -quiet \
+setsid nohup x11vnc -display "$DISPLAY" -forever -shared -nopw -rfbport "$VNC_PORT" -localhost -quiet -desktop "OpenRA replay" \
   >/var/log/openra-replay-x11vnc.log 2>&1 </dev/null &
 echo $! > /run/openra-replay-x11vnc.pid
 
