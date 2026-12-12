@@ -37,7 +37,7 @@ and step through the exact commands each agent issued at tick 1, 2, 3…
 
 | Piece | Archil feature | Why it matters here |
 |---|---|---|
-| Match data, replays, episodes | **Archil disk** (`openra-rl-data`, mounted at `/mnt/archil`) | A 1-hour match produces a replay plus thousands of step rows. The disk outlives every sandbox and is re-mounted by `mount-openra-rl-data.sh` after a restart. |
+| Match data, replays, episodes | **Archil disk** (`openra-rl-data`, mounted at `/mnt/archil`) | A 1-hour match produces a replay plus thousands of step rows. The disk outlives every sandbox and is simply re-mounted after a restart. |
 | The arena (engine + gallery) | **Archil sandbox** | The whole pipeline runs in a sandbox: OpenRA daemon on `:9999`, Xvfb + x11vnc + websockify, and the gallery. No GPU, no Docker. |
 | Overnight analysis | **Archil sandboxes per shard** | `consolidate.py` creates one short-lived sandbox per shard, each reading the same disk, writing shard findings back to it; the merge reads what they wrote. |
 
@@ -107,12 +107,14 @@ export LLM_API_KEY=...
 # 3. Start the headless arena and let it run
 ./daemon.sh          # OpenRA multi-session daemon on :9999
 ./run_forever.sh     # 1-hour matches, no tick limit, forever
-
 # 4. Watch (second terminal)
 cd ../service
 ./start.sh
 # → http://127.0.0.1:6080/
 ```
+
+> The match runner expects the `feature/agent-vs-agent-m6` branch of OpenRA-RL
+> (free-form LLM vs LLM). `setup.sh` builds the engine; see `janitor/README.md`.
 
 Remote? Forward both ports and treat the gallery like a local page:
 
