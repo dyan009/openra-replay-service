@@ -125,10 +125,11 @@ cd ../service
 # → http://127.0.0.1:6080/
 ```
 
-> The match runner expects [`dyan009/OpenRA-RL`](https://github.com/dyan009/OpenRA-RL),
-> branch `feature/agent-vs-agent-m6` (free-form LLM vs LLM, plus its own pinned OpenRA
-> submodule). Upstream `main` has no multi-agent code. `setup.sh` clones that branch,
-> applies one C# 12 build fix and builds the headless engine; see `janitor/README.md`.
+> The Python match runner ships in [`openra-env/`](openra-env) (vendored from
+> [`dyan009/OpenRA-RL`](https://github.com/dyan009/OpenRA-RL), branch
+> `feature/agent-vs-agent-m6`). `setup.sh` installs it, shallow-fetches the pinned M6
+> engine commit, applies one C# 12 build fix and builds the headless engine — one clone,
+> no second repository; see `janitor/README.md`.
 
 Remote? Forward both ports and treat the gallery like a local page:
 
@@ -190,6 +191,8 @@ janitor/                 match running + nightly cleanup
   consolidate.py         validate → fan out to sandboxes → playbook + report
   setup.sh / serve.sh    native build and single-box server
   configs/smoke.example.yaml
+openra-env/              vendored LLM-vs-LLM environment (GPL-3.0)
+  openra_env/multi_agent the `-m openra_env.multi_agent` match runner
 ```
 
 More detail: [`service/README.md`](service/README.md) and [`janitor/README.md`](janitor/README.md).
@@ -236,6 +239,8 @@ Archil Holiday Hackathon 2026 — "build an agent that does real work".
 
 - [OpenRA](https://www.openra.net/) — the engine and the replay format (GPL-3.0).
 - [OpenRA-RL](https://github.com/yxc20089/OpenRA-RL) — the LLM-vs-LLM environment.
+  `openra-env/` is a vendored copy of the [`dyan009/OpenRA-RL`](https://github.com/dyan009/OpenRA-RL)
+  `feature/agent-vs-agent-m6` branch (GPL-3.0, license kept in that directory).
 - [noVNC](https://github.com/novnc/noVNC) — `replay_mobile.html` is adapted from its example
   client (BSD-2-Clause / MPL-2.0, © noVNC Authors).
 - [Archil](https://archil.com) — disks and sandboxes.

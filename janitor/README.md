@@ -49,7 +49,7 @@ Recorded matches are meant to be watched with the sibling
 ## Run it
 
 ```bash
-# once
+# once: installs the vendored openra-env/ package + builds the pinned engine
 ./setup.sh
 
 # every night (or use ./run_forever.sh for an unattended loop)
@@ -102,10 +102,11 @@ and enough to reason about. The 300 KB observation tensors never leave the disk.
 
 - **No Docker.** OpenRA is built from source with the .NET 8 SDK,
   `TARGETPLATFORM=unix-generic`, and runs on the `Null` platform: no GPU, no window.
-- The M6 branch pins its own OpenRA submodule (engine-side match support, gRPC session
-  manager, fair observation). It needs one C# 12 ambiguity fix (`SHA1Hash([])` matches both
-  `byte[]` and `string` on SDK 8.0.1xx); `setup.sh` applies it. Do **not** fall back to
-  upstream `bleed`: it has no M6 match support, so the daemon cannot host two RL agents.
+- The engine is fetched at a pinned M6 commit (`5ce4467` from `dyan009/OpenRA`): engine-side
+  match support, gRPC session manager, fair observation. It needs one C# 12 ambiguity fix
+  (`SHA1Hash([])` matches both `byte[]` and `string` on SDK 8.0.1xx); `setup.sh` applies it.
+  Do **not** fall back to upstream `bleed`: it has no M6 match support, so the daemon cannot
+  host two RL agents.
 - Do **not** set `SKIP_PROTOC` on x86_64: the checked-in gRPC stubs are stale and the build
   fails on missing protobuf fields. Let `Grpc.Tools` regenerate them.
 - The gateway rejects `chat_template_kwargs` with a 503, so `enable_thinking` must stay

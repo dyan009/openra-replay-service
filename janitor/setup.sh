@@ -3,11 +3,13 @@
 # Takes ~5 minutes on 2 cores and needs ~2 GB of disk for the toolchain.
 set -euo pipefail
 
+HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 ROOT="${ROOT:-$HOME}"
 OPENRA_RL_DIR="${OPENRA_RL_DIR:-$ROOT/openra-rl}"
 VENV="${VENV:-$ROOT/venv-openra}"
-REPO="${REPO:-https://github.com/dyan009/OpenRA-RL.git}"
-BRANCH="${OPENRA_RL_BRANCH:-feature/agent-vs-agent-m6}"
+ENV_SRC="${ENV_SRC:-$HERE/openra-env}"
+ENGINE_REPO="${ENGINE_REPO:-https://github.com/dyan009/OpenRA.git}"
+ENGINE_COMMIT="${OPENRA_ENGINE_COMMIT:-5ce44672e3afb240ba609162c30c314666f943a1}"
 
 echo "== 1/6 system packages =="
 sudo apt-get update
@@ -19,16 +21,23 @@ sudo apt-get install -y --no-install-recommends \
   libsdl2-2.0-0 libopenal1 libfreetype6 liblua5.1-0 libicu74 procps
 
 echo "== 2/6 source =="
-# `main` upstream has no multi-agent code; the M6 branch is the LLM-vs-LLM
-# environment with its own pinned OpenRA submodule (engine match support).
-if [ ! -d "$OPENRA_RL_DIR/.git" ]; then
-  git clone --branch "$BRANCH" --recurse-submodules "$REPO" "$OPENRA_RL_DIR"
+# The Python side of the environment is vendored in this repo (openra-env/),
+# so a fresh box needs no second GitHub checkout.
+if [ ! -d "$OPENRA_RL_DIR/openra_env/multi_agent" ]; then
+  mkdir -p "$OPENRA_RL_DIR"
+  cp -a "$ENV_SRC/." "$OPENRA_RL_DIR/"
 fi
-cd "$OPENRA_RL_DIR"
-git submodule sync --recursive
-git submodule update --init --recursive
 
-cd OpenRA
+# Engine: the M6 branch of our OpenRA fork (multi-session gRPC, fair observation).
+# Shallow-fetch the exact commit; the full history is ~236 MB and not needed.
+if [ ! -d "$OPENRA_RL_DIR/OpenRA/.git" ]; then
+  mkdir -p "$OPENRA_RL_DIR/OpenRA"
+  git -C "$OPENRA_RL_DIR/OpenRA" init -q
+fi
+git -C "$OPENRA_RL_DIR/OpenRA" fetch -q --depth 1 "$ENGINE_REPO" "$ENGINE_COMMIT"
+git -C "$OPENRA_RL_DIR/OpenRA" checkout -q --detach FETCH_HEAD
+
+cd "$OPENRA_RL_DIR/OpenRA"
 # C# 12 ambiguity: `SHA1Hash([])` matches both byte[] and string on SDK 8.0.1xx.
 sed -i 's/CryptoUtil\.SHA1Hash(\[\])/CryptoUtil.SHA1Hash(Array.Empty<byte>())/' OpenRA.Game/Map/Map.cs
 
