@@ -4,14 +4,15 @@
 
 Built for the [Archil Holiday Hackathon](https://archil.com/holiday-hackathon).
 
-![status](https://img.shields.io/badge/matches-48-blue) ![decisions](https://img.shields.io/badge/logged%20decisions-1054-blue) ![engine](https://img.shields.io/badge/OpenRA-native%20replay-orange)
+![status](https://img.shields.io/badge/matches-3-blue) ![decisions](https://img.shields.io/badge/logged%20decisions-49-blue) ![engine](https://img.shields.io/badge/OpenRA-native%20replay-orange)
 
 ---
 
 ![Match detail](docs/detail.png)
 
 *Every finished match is a dataset: both agents, their models and LLM settings, the match
-config, and the exact command behind each decision.*
+config, and the exact command behind each decision. This run used a 1500-tick cap; the
+supervisor now runs without a tick limit.*
 
 ## Why
 
@@ -164,8 +165,8 @@ POST /api/stop               # stop replay
 
 ![Gallery](docs/gallery.png)
 
-*Plain HTML/CSS, no framework. Technical aborts stay in the list; the detail view is where
-they get explained.*
+*Plain HTML/CSS, no framework. Only matches that finished are listed; provider aborts are
+archived under `trash/` on the same disk.*
 
 ![Decision timeline](docs/steps.png)
 
@@ -175,8 +176,7 @@ they get explained.*
 |---|---|
 | <img src="docs/mobile.png" width="300" alt="Mobile gallery"> | <img src="docs/mobile-detail.png" width="300" alt="Mobile match detail"> |
 
-*Screenshots are from real matches on the Archil disk; the red `technical` badges are real
-provider aborts, not mock data.*
+*Screenshots are from real matches on the Archil disk; they are not mock data.*
 
 ## Repo layout
 
@@ -219,16 +219,17 @@ Everything is env-overridable; no path is hardcoded. The ones that matter:
 
 ## What we found
 
-As of Dec 12: **48 recorded matches, 1,054 logged decisions**, the longest running 21 minutes
-before the provider gave up.
+As of Dec 12: **3 complete matches, 49 logged decisions**, the longest running 21 minutes wall
+clock before the provider gave up.
 
-- **The agents are not the bottleneck, the free endpoint is.** 45 of 48 matches ended
-  `player_error`: first from 503s, then from a `402 insufficient balance`; 3 hit `tick_limit`.
-  The loop treats a technical abort as data, not as a reason to stop, and starts the next match.
+- **The agents are not the bottleneck, the endpoint is.** These three matches used every tick
+  they were given. After them the endpoint returned 503s and, later, a `402 insufficient
+  balance`: most of the next 500+ attempts died in 8–10 seconds, 45 ran for minutes before the
+  same failure, and all of them are archived under `trash/` instead of being listed.
 - **Latency dominates.** A decision costs seconds; at 25 ticks/s that is minutes of game time.
   The per-step timeline makes this visible (`decide_s` next to `obs_tick → ack_tick`).
-- **Strict aborts are honest.** Keeping failed matches in the dataset, flagged `technical`,
-  is more useful than filtering them out.
+- **Aborts are still data.** They are kept under `trash/`, not deleted. The gallery only lists
+  matches that finished, so what you click is a real game.
 
 ## Hackathon
 
