@@ -102,9 +102,10 @@ and enough to reason about. The 300 KB observation tensors never leave the disk.
 
 - **No Docker.** OpenRA is built from source with the .NET 8 SDK,
   `TARGETPLATFORM=unix-generic`, and runs on the `Null` platform: no GPU, no window.
-- The repo pins an OpenRA submodule that does not compile against SDK 8.0.1xx; checkout
-  `bleed` (the branch `feature/agent-vs-agent-m6` expects) and patch one C# 12 ambiguity
-  (`SHA1Hash([])`). `setup.sh` does both.
+- The M6 branch pins its own OpenRA submodule (engine-side match support, gRPC session
+  manager, fair observation). It needs one C# 12 ambiguity fix (`SHA1Hash([])` matches both
+  `byte[]` and `string` on SDK 8.0.1xx); `setup.sh` applies it. Do **not** fall back to
+  upstream `bleed`: it has no M6 match support, so the daemon cannot host two RL agents.
 - Do **not** set `SKIP_PROTOC` on x86_64: the checked-in gRPC stubs are stale and the build
   fails on missing protobuf fields. Let `Grpc.Tools` regenerate them.
 - The gateway rejects `chat_template_kwargs` with a 503, so `enable_thinking` must stay

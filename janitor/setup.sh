@@ -6,7 +6,8 @@ set -euo pipefail
 ROOT="${ROOT:-$HOME}"
 OPENRA_RL_DIR="${OPENRA_RL_DIR:-$ROOT/openra-rl}"
 VENV="${VENV:-$ROOT/venv-openra}"
-REPO="${REPO:-https://github.com/yxc20089/OpenRA-RL.git}"
+REPO="${REPO:-https://github.com/dyan009/OpenRA-RL.git}"
+BRANCH="${OPENRA_RL_BRANCH:-feature/agent-vs-agent-m6}"
 
 echo "== 1/6 system packages =="
 sudo apt-get update
@@ -18,17 +19,16 @@ sudo apt-get install -y --no-install-recommends \
   libsdl2-2.0-0 libopenal1 libfreetype6 liblua5.1-0 libicu74 procps
 
 echo "== 2/6 source =="
+# `main` upstream has no multi-agent code; the M6 branch is the LLM-vs-LLM
+# environment with its own pinned OpenRA submodule (engine match support).
 if [ ! -d "$OPENRA_RL_DIR/.git" ]; then
-  git clone "$REPO" "$OPENRA_RL_DIR"
+  git clone --branch "$BRANCH" --recurse-submodules "$REPO" "$OPENRA_RL_DIR"
 fi
 cd "$OPENRA_RL_DIR"
+git submodule sync --recursive
+git submodule update --init --recursive
 
-# The pinned submodule commit does not compile; upstream's `bleed` branch does.
 cd OpenRA
-if [ "$(git rev-parse --short HEAD)" != "8a5d224" ]; then
-  git fetch --depth 1 origin "${OPENRA_BRANCH:-bleed}"
-  git checkout -q FETCH_HEAD
-fi
 # C# 12 ambiguity: `SHA1Hash([])` matches both byte[] and string on SDK 8.0.1xx.
 sed -i 's/CryptoUtil\.SHA1Hash(\[\])/CryptoUtil.SHA1Hash(Array.Empty<byte>())/' OpenRA.Game/Map/Map.cs
 

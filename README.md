@@ -125,8 +125,10 @@ cd ../service
 # → http://127.0.0.1:6080/
 ```
 
-> The match runner expects the `feature/agent-vs-agent-m6` branch of OpenRA-RL
-> (free-form LLM vs LLM). `setup.sh` builds the engine; see `janitor/README.md`.
+> The match runner expects [`dyan009/OpenRA-RL`](https://github.com/dyan009/OpenRA-RL),
+> branch `feature/agent-vs-agent-m6` (free-form LLM vs LLM, plus its own pinned OpenRA
+> submodule). Upstream `main` has no multi-agent code. `setup.sh` clones that branch,
+> applies one C# 12 build fix and builds the headless engine; see `janitor/README.md`.
 
 Remote? Forward both ports and treat the gallery like a local page:
 
