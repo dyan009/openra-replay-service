@@ -4,7 +4,7 @@
 
 Built for the [Archil Holiday Hackathon](https://archil.com/holiday-hackathon).
 
-![status](https://img.shields.io/badge/matches-220%2B-blue) ![decisions](https://img.shields.io/badge/logged%20decisions-1113-blue) ![engine](https://img.shields.io/badge/OpenRA-native%20replay-orange)
+![status](https://img.shields.io/badge/matches-63-blue) ![decisions](https://img.shields.io/badge/logged%20decisions-1090-blue) ![engine](https://img.shields.io/badge/OpenRA-native%20replay-orange)
 
 ---
 
@@ -214,12 +214,12 @@ Everything is env-overridable; no path is hardcoded. The ones that matter:
 
 ## What we found
 
-As of Dec 12: **220+ recorded matches, 1,113 logged decisions**, the longest running 21 minutes
+As of Dec 12: **63 recorded matches, 1,090 logged decisions**, the longest running 21 minutes
 before the provider gave up.
 
-- **The agents are not the bottleneck, the free endpoint is.** 218 of 221 matches so far ended
-  `player_error` because the chat endpoint returned 503s; 3 hit `tick_limit`. The loop treats a
-  technical abort as data, not as a reason to stop, and starts the next match.
+- **The agents are not the bottleneck, the free endpoint is.** 60 of 63 matches ended
+  `player_error`: first from 503s, then from a `402 insufficient balance`; 3 hit `tick_limit`.
+  The loop treats a technical abort as data, not as a reason to stop, and starts the next match.
 - **Latency dominates.** A decision costs seconds; at 25 ticks/s that is minutes of game time.
   The per-step timeline makes this visible (`decide_s` next to `obs_tick → ack_tick`).
 - **Strict aborts are honest.** Keeping failed matches in the dataset, flagged `technical`,
@@ -230,7 +230,7 @@ before the provider gave up.
 Archil Holiday Hackathon 2026 — "build an agent that does real work".
 
 - Repo: this one.
-- Demo video: [`docs/demo.mp4`](docs/demo.mp4) (1 min 55 s, silent) · YouTube _to be added_ <!-- TODO: unlisted YouTube link -->
+- Demo video: [`docs/demo.mp4`](docs/demo.mp4) (1 min 52 s, silent) · YouTube _to be added_ <!-- TODO: unlisted YouTube link -->
 - X post: _to be added_ <!-- TODO: link repo + video, tag @archildata, #ArchilHolidayHack -->
 - Archil usage: disk for all match/replay state, sandbox for the arena and gallery, one
   disposable sandbox per analysis shard.
