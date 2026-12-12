@@ -26,7 +26,9 @@ and step through the exact commands each agent issued at tick 1, 2, 3…
 ## What it does
 
 - **Runs matches forever.** A supervisor loops match after match: one-hour wall-clock cap,
-  no tick limit, next match 10 s after the previous one ends.
+  no tick limit, next match 10 s after the previous one ends. Matches with fewer than five
+  decisions are archived to `trash/` instead of polluting the gallery, and three in a row
+  makes the supervisor back off for five minutes when the provider is down.
 - **Records everything that matters.** `game.orarep` replay, per-player `steps.jsonl`
   (decision, tick, latency, accepted/rejected, commands), final observation, match metadata.
 - **Serves a replay gallery.** Lists every finished match, streams the native OpenRA replay
@@ -187,6 +189,7 @@ service/                 replay gallery + native player control
 janitor/                 match running + nightly cleanup
   night_batch.py         play N matches, compress each into an episode
   run_forever.sh         unattended loop, 1-hour cap, no tick limit
+  reap.py                archive low-decision aborts, detect a dead endpoint
   daemon.sh              headless OpenRA gRPC daemon
   consolidate.py         validate → fan out to sandboxes → playbook + report
   setup.sh / serve.sh    native build and single-box server
@@ -210,6 +213,8 @@ Everything is env-overridable; no path is hardcoded. The ones that matter:
 | `LLM_BASE_URL` / `LLM_MODEL` / `LLM_API_KEY` | — | agent calls |
 | `MATCH_WALL_SECONDS` | `3600` | one match's cap |
 | `MATCH_MAX_TICKS` | `0` (unlimited) | ticks per match |
+| `MIN_DECISIONS` | `5` | matches below this go to `trash/` |
+| `FAIL_BACKOFF_S` | `300` | pause after 3 low matches in a row |
 | `REPLAY_PORT` / `VIEWER_PORT` | `6080` / `6081` | gallery / noVNC |
 
 ## What we found

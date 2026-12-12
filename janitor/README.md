@@ -58,6 +58,10 @@ Recorded matches are meant to be watched with the sibling
 cp configs/smoke.example.yaml configs/smoke.yaml   # then set api_key
 python night_batch.py --games 6 --ticks 1500 --wall 100 --out episodes
 
+# unattended: archives matches with <5 decisions to trash/ and backs off
+# for 5 minutes after three dead matches in a row
+./run_forever.sh
+
 export ARCHIL_API_KEY=key-...
 export ARCHIL_REGION=aws-us-east-1
 export LLM_BASE_URL=https://api.openai.com/v1
