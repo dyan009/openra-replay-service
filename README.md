@@ -92,9 +92,10 @@ you watch is exactly what the agents saw.
 
 ![Native replay in god view](docs/replay.gif)
 
-*God view of a real replay: shroud lifted, camera zoomed all the way out. The agents deploy
-their MCV and place two power plants before the tick cap. This is the engine playing the
-`.orarep` from the Archil disk — nothing is re-rendered by the gallery.*
+*God view of a real replay: shroud lifted and camera zoomed out until the whole map fits in
+the frame. The agents deploy their MCV at the left edge and place two power plants before the
+tick cap. This is the engine playing the `.orarep` from the Archil disk — nothing is
+re-rendered by the gallery.*
 
 ## Quick start
 

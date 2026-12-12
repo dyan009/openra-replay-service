@@ -292,6 +292,7 @@ class Player:
             "Game.Platform=Default",
             "Graphics.Mode=Windowed",
             "Graphics.WindowedSize=1280x960",
+            "Graphics.ViewportDistance=Native",
             "Sound.Mute=True",
             f"Launch.Replay={replay}",
             "Launch.ReplayAutoExit=False",
