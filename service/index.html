@@ -1,0 +1,429 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>OpenRA Agent vs Agent · Replay Service</title>
+<style>
+  :root {
+    --bg:#0d0f12; --panel:#151a20; --panel2:#1b222b; --border:#2a3440;
+    --text:#e6edf3; --muted:#8b98a5; --accent:#e8622c; --accent2:#ffb02e;
+    --good:#2ea043; --bad:#d9534f;
+  }
+  * { box-sizing: border-box; }
+  html, body { max-width:100%; overflow-x:hidden; }
+  body { margin:0; background:var(--bg); color:var(--text);
+    font-family: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, "Noto Sans SC", sans-serif; }
+  header { padding:22px 28px 16px; border-bottom:1px solid var(--border);
+    background:linear-gradient(180deg,#171d24 0%,#0d0f12 100%); }
+  h1 { margin:0; font-size:22px; letter-spacing:.3px; }
+  h1 span { color:var(--accent); }
+  .sub { color:var(--muted); font-size:13px; margin-top:6px; line-height:1.5; }
+  .status { display:flex; gap:10px; align-items:center; margin-top:14px; flex-wrap:wrap; }
+  .pill { background:var(--panel2); border:1px solid var(--border); border-radius:999px;
+    padding:6px 12px; font-size:12px; color:var(--muted); }
+  .pill.live { color:#ffd9a0; border-color:#5a3a1d; background:#241a10; }
+  .dot { display:inline-block; width:8px; height:8px; border-radius:50%; background:var(--muted); margin-right:6px; }
+  .dot.on { background:var(--accent2); box-shadow:0 0 8px var(--accent2); }
+  main { padding:22px 28px 60px; max-width:1500px; margin:0 auto; }
+  .toolbar { display:flex; gap:12px; align-items:center; margin-bottom:18px; flex-wrap:wrap; }
+  input[type=search] { background:var(--panel); border:1px solid var(--border); color:var(--text);
+    border-radius:8px; padding:10px 12px; width:340px; max-width:100%; outline:none; font-size:14px; }
+  input[type=search]:focus { border-color:var(--accent); }
+  button { background:var(--panel2); color:var(--text); border:1px solid var(--border);
+    border-radius:8px; padding:9px 14px; cursor:pointer; font-size:13px; }
+  button:hover { border-color:var(--accent); color:#fff; }
+  button.primary { background:var(--accent); border-color:var(--accent); color:#fff; font-weight:600; }
+  button.primary:hover { filter:brightness(1.1); }
+  .grid { display:grid; grid-template-columns:repeat(auto-fill,minmax(330px,1fr)); gap:14px; }
+  .card { background:var(--panel); border:1px solid var(--border); border-radius:12px; padding:16px;
+    display:flex; flex-direction:column; gap:9px; min-width:0; }
+  .card:hover { border-color:#3b4a5a; }
+  .row { display:flex; justify-content:space-between; gap:10px; align-items:center; }
+  .mid { font-family:ui-monospace, SFMono-Regular, Menlo, monospace; font-size:12px; color:var(--muted); }
+  .players { font-size:15px; font-weight:600; }
+  .meta { font-size:12px; color:var(--muted); line-height:1.7; }
+  .badge { font-size:11px; padding:3px 8px; border-radius:999px; border:1px solid var(--border); color:var(--muted); white-space:nowrap; }
+  .badge.bad { color:#ffb3b0; border-color:#5a2725; background:#2a1513; }
+  .badge.good { color:#b7f0c0; border-color:#245c30; background:#122317; }
+  .badge.warn { color:#ffd9a0; border-color:#5a3a1d; background:#241a10; }
+  .card-actions { display:flex; gap:8px; flex-wrap:wrap; margin-top:2px; }
+  #viewer-wrap { display:none; margin:0 0 26px; background:var(--panel); border:1px solid var(--border);
+    border-radius:12px; overflow:hidden; }
+  .viewer-head { display:flex; gap:12px; align-items:center; justify-content:space-between;
+    padding:12px 16px; border-bottom:1px solid var(--border); font-size:13px; color:var(--muted); flex-wrap:wrap; }
+  .viewer-head b { color:var(--text); }
+  .viewer-actions { display:flex; gap:8px; flex-wrap:wrap; }
+  iframe { display:block; width:100%; height:72vh; min-height:520px; border:0; background:#000; }
+  .empty { color:var(--muted); padding:40px 0; text-align:center; }
+  .toast { position:fixed; right:20px; bottom:20px; background:#2a1513; border:1px solid #5a2725;
+    color:#ffb3b0; padding:12px 16px; border-radius:10px; display:none; max-width:420px; font-size:13px; z-index:80; }
+  .viewer-actions a { text-decoration:none; }
+  .modal { position:fixed; inset:0; background:rgba(0,0,0,.78); display:none; z-index:60;
+    align-items:center; justify-content:center; padding:20px; }
+  .modal.open { display:flex; }
+  .modal-card { background:var(--bg); border:1px solid var(--border); border-radius:14px;
+    width:min(1100px,100%); max-height:92vh; display:flex; flex-direction:column; overflow:hidden; }
+  .modal-head { display:flex; justify-content:space-between; gap:14px; align-items:flex-start;
+    padding:16px 20px; border-bottom:1px solid var(--border); }
+  .modal-head b { font-size:16px; }
+  .modal-body { overflow:auto; padding:18px 20px 30px; -webkit-overflow-scrolling:touch; }
+  .detail-summary { display:flex; gap:8px; flex-wrap:wrap; margin-bottom:16px; }
+  .player-grid { display:grid; grid-template-columns:1fr 1fr; gap:14px; margin-bottom:18px; }
+  .player-card { background:var(--panel); border:1px solid var(--border); border-radius:12px; padding:14px; min-width:0; }
+  .player-card h3 { margin:0 0 8px; font-size:15px; display:flex; gap:8px; align-items:center; flex-wrap:wrap; }
+  .kv { display:grid; grid-template-columns:105px 1fr; gap:4px 10px; font-size:12px; color:var(--muted); }
+  .kv b { color:var(--text); font-weight:500; word-break:break-word; }
+  .section-title { font-size:13px; color:var(--muted); text-transform:uppercase; letter-spacing:.6px;
+    margin:20px 0 8px; }
+  .detail-tabs { display:flex; gap:8px; margin:12px 0 10px; flex-wrap:wrap; }
+  .detail-tabs button.active { background:var(--accent); border-color:var(--accent); color:#fff; }
+  .steps { max-height:440px; overflow:auto; border:1px solid var(--border); border-radius:10px; }
+  .step { display:grid; grid-template-columns:54px 118px 1fr 104px; gap:10px; padding:9px 12px;
+    border-bottom:1px solid var(--border); font-size:12px; align-items:start; }
+  .step:last-child { border-bottom:0; }
+  .step .n { color:var(--muted); font-family:ui-monospace,monospace; }
+  .step .tick { color:var(--muted); font-family:ui-monospace,monospace; }
+  .step .time { color:var(--muted); text-align:right; }
+  .ok { color:#7ee2a8; } .bad { color:#ff9b95; }
+  .config-table { width:100%; border-collapse:collapse; font-size:12px; }
+  .config-table td { padding:6px 8px; border-bottom:1px solid var(--border); vertical-align:top; }
+  .config-table td:first-child { color:var(--muted); width:190px; }
+  .mobile-note { display:none; color:var(--muted); font-size:12px; padding:8px 16px 0; }
+  @media (max-width: 760px) {
+    header { padding:16px 14px 12px; }
+    h1 { font-size:19px; }
+    .sub { font-size:12px; }
+    main { padding:14px 12px 50px; }
+    .toolbar { gap:8px; }
+    input[type=search] { width:100%; }
+    .grid { grid-template-columns:1fr; }
+    .card { padding:13px; }
+    iframe { height:56vh; min-height:330px; }
+    .viewer-head { align-items:flex-start; }
+    .modal { padding:0; }
+    .modal-card { width:100%; height:100%; max-height:100%; border-radius:0; }
+    .modal-body { padding:14px 12px 26px; }
+    .player-grid { grid-template-columns:1fr; }
+    .step { grid-template-columns:46px 1fr; }
+    .step .time { grid-column:2; text-align:left; }
+    .step .cmd { grid-column:2; }
+    .config-table td:first-child { width:112px; }
+    .mobile-note { display:block; }
+    .steps { max-height:52vh; }
+  }
+</style>
+</head>
+<body>
+<header>
+  <h1>OpenRA <span>Agent vs Agent</span> · 回放服务</h1>
+  <div class="sub">数据盘 <code>openra-rl-data</code> · 每局最多 1 小时 · 原生引擎回放</div>
+  <div class="status">
+    <span class="pill" id="status-pill"><span class="dot" id="status-dot"></span><span id="status-text">空闲</span></span>
+    <span class="pill" id="count-pill">加载中…</span>
+    <span class="pill">回放端口 6080 · 观看端口 6081</span>
+  </div>
+</header>
+<main>
+  <div id="viewer-wrap">
+    <div class="viewer-head">
+      <span>正在播放：<b id="current-match">—</b></span>
+      <span class="viewer-actions">
+        <button onclick="fullscreenViewer()">⛶ 全屏</button>
+        <button onclick="stopPlay()">■ 停止</button>
+        <a id="open-new" href="#" target="_blank" rel="noopener"><button>↗ 新窗口</button></a>
+      </span>
+    </div>
+    <div class="mobile-note">手机建议横屏或点「全屏」观看；双指可缩放 noVNC 画面。</div>
+    <iframe id="viewer" allow="fullscreen" src="about:blank"></iframe>
+  </div>
+  <div class="toolbar">
+    <input id="search" type="search" placeholder="搜索 match id / 玩家 / seed / 结果…">
+    <button onclick="loadReplays()">↻ 刷新</button>
+    <span class="meta" id="hint"></span>
+  </div>
+  <div class="grid" id="grid"><div class="empty">加载中…</div></div>
+</main>
+
+<div class="toast" id="toast"></div>
+
+<div class="modal" id="detail-modal">
+  <div class="modal-card">
+    <div class="modal-head">
+      <div style="min-width:0">
+        <b id="detail-title">对局详情</b>
+        <div class="mid" id="detail-sub" style="margin-top:5px"></div>
+      </div>
+      <button onclick="closeDetail()">✕ 关闭</button>
+    </div>
+    <div class="modal-body" id="detail-body"></div>
+  </div>
+</div>
+
+<script>
+const VIEWER = "__VIEWER_URL__";
+let replays = [];
+let detail = null;
+let detailTab = null;
+
+function esc(s) {
+  return String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+}
+function fmtDur(s) {
+  if (s === null || s === undefined) return '—';
+  s = Math.round(Number(s));
+  if (!Number.isFinite(s)) return '—';
+  if (s < 60) return s + 's';
+  const m = Math.floor(s / 60), sec = s % 60;
+  if (m < 60) return m + 'm ' + String(sec).padStart(2, '0') + 's';
+  return Math.floor(m / 60) + 'h ' + String(m % 60).padStart(2, '0') + 'm';
+}
+function fmtSize(n) {
+  if (n > 1048576) return (n / 1048576).toFixed(1) + ' MB';
+  if (n > 1024) return (n / 1024).toFixed(0) + ' KB';
+  return n + ' B';
+}
+function fmtNum(v) {
+  return (v === null || v === undefined || v === '') ? '—' : String(v);
+}
+function badge(r) {
+  if (r.technical) return '<span class="badge bad">technical</span>';
+  if (r.result === 'player_error' || r.result === 'wall_timeout') return '<span class="badge warn">' + esc(r.result) + '</span>';
+  return '<span class="badge good">' + esc(r.result || 'done') + '</span>';
+}
+function commandText(cmds) {
+  if (!cmds || !cmds.length) return '—';
+  return cmds.map(c => {
+    let s = c.action || '?';
+    if (c.item_type) s += ':' + c.item_type;
+    if (c.actor_id !== null && c.actor_id !== undefined) s += '#' + c.actor_id;
+    if (c.target) s += '→' + c.target[0] + ',' + c.target[1];
+    return s;
+  }).join(', ');
+}
+
+function render() {
+  const q = document.getElementById('search').value.trim().toLowerCase();
+  const list = replays.filter(r => !q || (r.id + ' ' + r.players.join(' ') + ' ' + r.seed + ' ' + r.result).toLowerCase().includes(q));
+  document.getElementById('count-pill').textContent = replays.length + ' 局可回放';
+  document.getElementById('hint').textContent = q ? ('匹配 ' + list.length + ' 局') : '';
+  const grid = document.getElementById('grid');
+  if (!list.length) { grid.innerHTML = '<div class="empty">没有找到回放</div>'; return; }
+  grid.innerHTML = list.map(r => `
+    <div class="card">
+      <div class="row"><span class="mid">${esc(r.id)}</span>${badge(r)}</div>
+      <div class="players">${r.players.map(esc).join(' vs ') || '—'}</div>
+      <div class="meta">
+        seed ${esc(r.seed)} · tick ${esc(r.tick)} · 时长 ${fmtDur(r.duration_s)}<br>
+        回合结束：${esc(r.result)}${r.winner ? ' · 胜者 ' + esc(r.winner) : ''}<br>
+        replay ${fmtSize(r.replay_bytes)} · ${esc((r.started_utc || '').replace('T', ' ').slice(0, 19))}
+      </div>
+      <div class="card-actions">
+        <button class="primary" onclick="play('${esc(r.id)}')">▶ 观看回放</button>
+        <button onclick="openDetail('${esc(r.id)}')">详情 / 决策步骤</button>
+      </div>
+    </div>`).join('');
+}
+
+async function loadReplays() {
+  try {
+    const res = await fetch('/api/replays');
+    const j = await res.json();
+    replays = j.replays || [];
+    render();
+  } catch (e) { toast('加载回放列表失败: ' + e); }
+}
+
+function viewerUrl() {
+  return VIEWER + '&t=' + Date.now();
+}
+
+async function play(id) {
+  closeDetail();
+  document.getElementById('current-match').textContent = id;
+  document.getElementById('viewer-wrap').style.display = 'block';
+  document.getElementById('viewer').src = 'about:blank';
+  document.getElementById('viewer-wrap').scrollIntoView({behavior: 'smooth', block: 'start'});
+  const res = await fetch('/api/play/' + encodeURIComponent(id), {method: 'POST'});
+  const j = await res.json();
+  if (!j.ok) { toast('启动失败: ' + (j.error || 'unknown')); return; }
+  const url = viewerUrl();
+  document.getElementById('viewer').src = url;
+  document.getElementById('open-new').href = url;
+  setTimeout(loadStatus, 500);
+}
+
+async function stopPlay() {
+  await fetch('/api/stop', {method: 'POST'});
+  document.getElementById('viewer-wrap').style.display = 'none';
+  document.getElementById('viewer').src = 'about:blank';
+  loadStatus();
+}
+
+function fullscreenViewer() {
+  const el = document.getElementById('viewer');
+  const req = el.requestFullscreen || el.webkitRequestFullscreen;
+  if (!req) { toast('当前浏览器不支持 iframe 全屏'); return; }
+  Promise.resolve(req.call(el)).then(() => {
+    if (screen.orientation && screen.orientation.lock) {
+      screen.orientation.lock('landscape').catch(() => {});
+    }
+  }).catch(() => toast('全屏失败，请用浏览器菜单全屏'));
+}
+
+async function loadStatus() {
+  try {
+    const res = await fetch('/api/status');
+    const j = await res.json();
+    const live = j.alive;
+    document.getElementById('status-dot').className = 'dot' + (live ? ' on' : '');
+    document.getElementById('status-text').textContent = live ? ('正在播放 ' + j.current) : '空闲';
+    document.getElementById('status-pill').className = 'pill' + (live ? ' live' : '');
+  } catch (e) {}
+}
+
+async function openDetail(id) {
+  detail = null;
+  detailTab = null;
+  document.getElementById('detail-title').textContent = id;
+  document.getElementById('detail-sub').textContent = '';
+  document.getElementById('detail-body').innerHTML = '<div class="empty">加载中…</div>';
+  document.getElementById('detail-modal').classList.add('open');
+  try {
+    const res = await fetch('/api/replays/' + encodeURIComponent(id));
+    const j = await res.json();
+    if (!res.ok) throw new Error(j.error || 'load failed');
+    detail = j;
+    detailTab = (j.players[0] && j.players[0].player_id) || null;
+    renderDetail();
+  } catch (e) {
+    document.getElementById('detail-body').innerHTML = '<div class="empty">加载失败: ' + esc(e.message) + '</div>';
+  }
+}
+
+function closeDetail() {
+  document.getElementById('detail-modal').classList.remove('open');
+  detail = null;
+}
+
+function switchDetailTab(pid) {
+  detailTab = pid;
+  renderDetail();
+}
+
+function renderDetail() {
+  const d = detail;
+  if (!d) return;
+  const s = d.summary || {};
+  document.getElementById('detail-sub').textContent = [
+    (s.started_utc || '').replace('T', ' ').slice(0, 19),
+    'seed ' + fmtNum(s.seed),
+    s.map || ''
+  ].filter(Boolean).join(' · ');
+
+  const chips = [
+    '<span class="badge ' + (s.technical ? 'bad' : 'good') + '">' + esc(s.result || 'done') + '</span>',
+    '<span class="pill">tick ' + fmtNum(s.tick) + '</span>',
+    '<span class="pill">时长 ' + fmtDur(s.duration_s) + '</span>',
+    s.winner ? '<span class="pill">胜者 ' + esc(s.winner) + '</span>' : '',
+    s.abort_reason ? '<span class="pill">abort ' + esc(s.abort_reason) + '</span>' : ''
+  ].join('');
+
+  const playerHtml = (d.players || []).map(p => {
+    const f = p.final || {};
+    const llm = p.llm || {};
+    const script = p.script || {};
+    return `<div class="player-card">
+      <h3>${esc(p.name)} <span class="badge">${esc(p.faction || 'unknown')}</span></h3>
+      <div class="kv">
+        <span>模型</span><b>${esc(p.model || '—')}</b>
+        <span>Profile</span><b>${esc(p.profile || '—')}</b>
+        <span>决策</span><b>${fmtNum(p.decisions)} 次（接受 ${fmtNum(p.accepted)}）</b>
+        <span>平均决策</span><b>${p.avg_decide_s == null ? '—' : esc(p.avg_decide_s) + ' s'}</b>
+        <span>最终经济</span><b>cash ${fmtNum(f.cash)} · units ${fmtNum(f.units)} · bldgs ${fmtNum(f.bldgs)}</b>
+        <span>战损</span><b>击杀 ${fmtNum(f.killed)} · 损失 ${fmtNum(f.lost)} · army ${fmtNum(f.army_value)}</b>
+        <span>temperature</span><b>${fmtNum(llm.temperature)}</b>
+        <span>top_p</span><b>${fmtNum(llm.top_p)}</b>
+        <span>max_tokens</span><b>${fmtNum(llm.max_tokens)}</b>
+        <span>timeout</span><b>${fmtNum(llm.timeout_s)} s</b>
+        <span>thinking</span><b>${llm.enable_thinking ? 'on' : 'off'}</b>
+        <span>base_url</span><b>${esc(llm.base_url || '—')}</b>
+        <span>script</span><b>attack=${fmtNum(script.attack)} · army=${fmtNum(script.army_size)} · interval=${fmtNum(script.attack_interval_ticks)}</b>
+      </div>
+    </div>`;
+  }).join('');
+
+  const cfg = d.config || {};
+  const cfgRows = [
+    ['地图', cfg.map_name],
+    ['seed', cfg.seed],
+    ['ticks / 秒', cfg.ticks_per_second],
+    ['observation interval', cfg.observation_interval],
+    ['max ticks', cfg.max_ticks === 0 ? '不限制' : cfg.max_ticks],
+    ['单局时限', cfg.max_wall_time_s ? fmtDur(cfg.max_wall_time_s) : '—'],
+    ['max decisions', cfg.max_decisions === 0 ? '不限制' : cfg.max_decisions],
+    ['real_time', cfg.real_time ? '是' : '否'],
+    ['fair observation', cfg.fair_observation ? '是' : '否'],
+    ['reveal spawns', cfg.reveal_spawns ? '是' : '否'],
+    ['daemon', cfg.address],
+    ['输出目录', cfg.output_dir]
+  ];
+  const cfgHtml = cfgRows.map(([k, v]) =>
+    `<tr><td>${esc(k)}</td><td>${v === null || v === undefined || v === '' ? '—' : esc(v)}</td></tr>`
+  ).join('');
+
+  const active = (d.players || []).find(p => p.player_id === detailTab) || (d.players || [])[0];
+  const tabs = (d.players || []).map(p =>
+    `<button class="${p === active ? 'active' : ''}" onclick="switchDetailTab('${esc(p.player_id)}')">${esc(p.name)} · ${p.steps.length} 步</button>`
+  ).join('');
+  const steps = active ? active.steps : [];
+  const stepHtml = steps.map(st => `
+    <div class="step">
+      <span class="n">#${fmtNum(st.decision)}</span>
+      <span class="tick">t${fmtNum(st.obs_tick)} → ${fmtNum(st.ack_tick)}</span>
+      <span class="cmd">${esc(commandText(st.commands))}<br>
+        <span class="muted">cash ${fmtNum(st.cash)} · units ${fmtNum(st.units)} · bldgs ${fmtNum(st.buildings)} · enemies ${fmtNum(st.visible_enemies)}</span>
+      </span>
+      <span class="time"><span class="${st.accepted ? 'ok' : 'bad'}">${st.accepted ? 'accepted' : 'rejected'}</span><br>
+        ${st.decide_s != null ? esc(st.decide_s) + 's' : ''}<br>
+        <span class="muted">${esc(st.reason || '')}</span>
+      </span>
+    </div>`).join('');
+
+  document.getElementById('detail-body').innerHTML = `
+    <div class="detail-summary">${chips}</div>
+    <div style="margin-bottom:14px">
+      <button class="primary" onclick="play('${esc(d.id)}')">▶ 播放这一局</button>
+    </div>
+    <div class="section-title">玩家 / 模型 / 配置</div>
+    <div class="player-grid">${playerHtml || '<div class="empty">没有玩家信息</div>'}</div>
+    <div class="section-title">对局配置</div>
+    <table class="config-table">${cfgHtml}</table>
+    <div class="section-title">决策步骤：${esc(active ? active.name : '—')}（${steps.length} 步）</div>
+    <div class="detail-tabs">${tabs}</div>
+    <div class="steps">${stepHtml || '<div class="empty">没有决策记录</div>'}</div>
+  `;
+}
+
+let toastTimer = null;
+function toast(msg) {
+  const el = document.getElementById('toast');
+  el.textContent = msg;
+  el.style.display = 'block';
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => el.style.display = 'none', 6000);
+}
+
+document.getElementById('search').addEventListener('input', render);
+document.addEventListener('keydown', e => { if (e.key === 'Escape') closeDetail(); });
+document.getElementById('detail-modal').addEventListener('click', e => {
+  if (e.target.id === 'detail-modal') closeDetail();
+});
+
+loadReplays();
+loadStatus();
+setInterval(loadStatus, 3000);
+setInterval(loadReplays, 30000);
+</script>
+</body>
+</html>

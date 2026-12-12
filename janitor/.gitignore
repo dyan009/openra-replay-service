@@ -1,0 +1,10 @@
+__pycache__/
+*.py[cod]
+*.log
+*.pid
+
+# Live match data and local secrets
+matches/
+episodes/
+configs/smoke.yaml
+.env
