@@ -90,6 +90,12 @@ Native replay matters: the gallery does not re-implement the renderer with sprit
 It launches the same OpenRA build that played the match and points it at the `.orarep`, so what
 you watch is exactly what the agents saw.
 
+![Native replay in god view](docs/replay.gif)
+
+*God view of a real replay: shroud lifted, camera zoomed all the way out. The agents deploy
+their MCV and place two power plants before the tick cap. This is the engine playing the
+`.orarep` from the Archil disk — nothing is re-rendered by the gallery.*
+
 ## Quick start
 
 Requirements: Linux, Python 3.11+, .NET 8 SDK, Xvfb, x11vnc, websockify, noVNC, curl.
